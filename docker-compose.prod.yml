@@ -20,10 +20,18 @@ services:
       DOMAIN: ${DOMAIN:?Set DOMAIN in .env, for example documind-yourname.duckdns.org}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy-sites:/etc/caddy/sites:ro # extra sites for other apps on this server (see Caddyfile)
       - caddy_data:/data # certificates: kept across restarts so Let's Encrypt isn't asked again
       - caddy_config:/config
+    networks:
+      - default
+      - edge # shared with other apps' web containers, so Caddy can be their front door too
     depends_on:
       - ui
+
+networks:
+  edge:
+    name: edge # a fixed name, so other compose projects on the server can join it as an external network
 
 volumes:
   caddy_data:

@@ -5,3 +5,7 @@
 	encode zstd gzip
 	reverse_proxy ui:8501
 }
+
+# Other apps on the same server (for example ActionPilot) each add a site file to caddy-sites/ (see the README
+# there). Caddy reaches their web containers over the shared "edge" network. No files there = nothing extra.
+import /etc/caddy/sites/*.caddy

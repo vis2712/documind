@@ -58,6 +58,14 @@ class Settings(BaseSettings):
     jwt_secret: str = ""  # required; the app refuses to start without a strong one
     jwt_expire_minutes: int = 60
 
+    # --- One-click public demo ("Try the demo"). Off by default; turn on for a hosted portfolio demo. ---
+    demo_enabled: bool = False
+    demo_docs_dir: str = "evals/corpus"  # sample files every demo account starts with
+    demo_ttl_hours: int = 24  # guest accounts, their chats and uploads are deleted after this
+    demo_max_questions: int = 25  # per guest account
+    demo_max_documents: int = 6  # per guest account, the sample documents included
+    demo_max_new_per_hour: int = 30  # guest accounts created per hour, across all visitors
+
     # --- Tracing (optional): https://cloud.langfuse.com free tier ---
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""

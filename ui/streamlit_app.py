@@ -17,6 +17,7 @@ state.setdefault("token", None)
 state.setdefault("email", None)
 state.setdefault("conversation_id", None)
 state.setdefault("messages", [])
+state.setdefault("demo", None)  # demo session details (limits, suggested questions) when in the demo
 
 
 # ---------------- API helpers ----------------
@@ -27,7 +28,7 @@ def headers() -> dict:
 
 
 def logout() -> None:
-    for key in ("token", "email", "conversation_id"):
+    for key in ("token", "email", "conversation_id", "demo"):
         state[key] = None
     state.messages = []
 
@@ -110,17 +111,51 @@ def load_conversation(conversation_id: str) -> None:
         state.messages = r.json()["messages"]
 
 
+@st.cache_data(ttl=60, show_spinner=False)
+def demo_enabled() -> bool:
+    try:
+        return bool(httpx.get(f"{API_URL}/auth/demo", timeout=5).json().get("enabled"))
+    except (httpx.HTTPError, ValueError):
+        return False
+
+
+def start_demo() -> None:
+    with st.spinner("Setting up your demo account…"):
+        r = api("POST", "/auth/demo")
+    if r is None:
+        return
+    if r.status_code == 200:
+        state.demo = r.json()
+        state.token, state.email = state.demo["access_token"], "Demo guest"
+        state.conversation_id, state.messages = None, []
+        st.rerun()
+    elif r.status_code == 503:  # the sample documents are still being indexed
+        st.info(error_detail(r))
+    else:
+        st.error(error_detail(r))
+
+
 # ---------------- views ----------------
 
 
 def login_view() -> None:
     st.title("📄 DocuMind")
     st.write("Upload PDFs or scans, ask questions, get answers with page-level citations.")
+    demo = demo_enabled()
+    if demo:
+        with st.container(border=True):
+            st.markdown(
+                "**Try it in one click, no sign-up.** You get a private demo account with sample documents: "
+                "an HR handbook, an invoice and a scanned office notice. It's deleted automatically."
+            )
+            if st.button("✨ Try the demo", type="primary"):
+                start_demo()
+        st.caption("Or use your own account:")
     sign_in, register = st.tabs(["Sign in", "Create account"])
     with sign_in, st.form("login"):
         email = st.text_input("Email")
         password = st.text_input("Password", type="password")
-        if st.form_submit_button("Sign in", type="primary"):
+        if st.form_submit_button("Sign in", type="secondary" if demo else "primary"):
             r = api("POST", "/auth/login", data={"username": email, "password": password})
             if r is not None and r.status_code == 200:
                 state.token, state.email = r.json()["access_token"], email
@@ -132,9 +167,12 @@ def login_view() -> None:
         password = st.text_input("Password (8+ characters)", type="password", key="reg_password")
         if st.form_submit_button("Create account"):
             r = api("POST", "/auth/register", json={"email": email, "password": password})
-            if r is not None and r.status_code == 201:
-                st.success("Account created. Sign in on the first tab.")
-            elif r is not None:
+            if r is not None and r.status_code == 201:  # signed up: sign straight in
+                r = api("POST", "/auth/login", data={"username": email, "password": password})
+                if r is not None and r.status_code == 200:
+                    state.token, state.email = r.json()["access_token"], email
+                    st.rerun()
+            if r is not None and r.status_code not in (200, 201):
                 st.error(error_detail(r))
 
 
@@ -174,7 +212,12 @@ def documents_panel() -> None:
 def sidebar() -> None:
     with st.sidebar:
         st.markdown(f"Signed in as **{state.email}**")
-        if st.button("Sign out"):
+        if state.demo:
+            st.caption(
+                f"Temporary demo account: up to {state.demo['max_questions']} questions and "
+                f"{state.demo['max_documents']} documents. Deleted after {state.demo['ttl_hours']} hours."
+            )
+        if st.button("Exit demo" if state.demo else "Sign out"):
             logout()
             st.rerun()
 
@@ -208,7 +251,18 @@ def chat_view() -> None:
                 render_sources(m.get("sources") or [])
                 render_usage(m.get("usage"))
 
-    question = st.chat_input("Ask about your documents…")
+    suggestion = None
+    if state.demo and not state.messages:
+        box = st.empty()
+        with box.container():
+            st.markdown("**Try one of these**, or type your own question below:")
+            for q in state.demo["suggested_questions"]:
+                if st.button(q, key=f"try-{q}"):
+                    suggestion = q
+        if suggestion:
+            box.empty()
+
+    question = st.chat_input("Ask about your documents…") or suggestion
     if not question:
         return
     state.messages.append({"role": "user", "content": question})

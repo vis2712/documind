@@ -1,6 +1,6 @@
 # Deploying DocuMind to AWS
 
-Two options. **Option 1 is what I recommend for a portfolio demo**: one server, about $15/month, up in under an hour.
+Two options. **Option 1 is what I recommend for a portfolio demo**: one server, $0 on an AWS Free plan account (paid from the sign-up credits), up in under an hour.
 Option 2 is the production-shaped architecture; it's good to be able to explain it in interviews even if you
 only run Option 1.
 
@@ -9,34 +9,45 @@ only run Option 1.
 ## Option 1: Single EC2 instance with Docker Compose (recommended for the demo)
 
 ```
-Internet ──► EC2 (t3.small, Ubuntu)
-              └─ docker compose: ui:8501 · api:8000 · worker · postgres+pgvector · redis
+Internet ──► Caddy :443 (HTTPS, free Let's Encrypt certificate for your DuckDNS domain)
+              └─► ui:8501 ─► api:8000 ─► worker · postgres+pgvector · redis      (all on one EC2 t3.small)
 ```
 
+On an AWS **Free plan** account (accounts created after 15 July 2025: $100 of credits, plus up to $100 more for
+completing starter activities, for 6 months) this costs nothing: `t3.small` is Free Tier eligible, and the
+instance, disk and public IP (about $20/month together) come out of the credits. Free plan accounts are never
+charged; when the plan ends, upgrade the account or the instance stops.
+
 1. **Launch the instance** (EC2 console → Launch instance)
-   - Ubuntu 24.04, `t3.small` (2 GB RAM; the reranker and OCR need more than 1 GB), 20 GB gp3 disk
-   - Security group: allow SSH (22) from *My IP* only, and 8501 (UI) from anywhere
-   - Create and download a key pair, e.g. `documind.pem`
-2. **Install Docker**
+   - Ubuntu Server 24.04 LTS, `t3.small` (2 GB RAM; the reranker and OCR need more than 1 GB), 25 GB gp3 disk
+   - Key pair: create one (`.pem`) and keep it safe
+   - Security group: SSH (22) from *My IP* only; HTTP (80) and HTTPS (443) from anywhere
+2. **Give it a fixed address**: Elastic IPs → Allocate → Associate with the instance.
+3. **Point a free domain at it**: at <https://www.duckdns.org>, create e.g. `documind-yourname` and set its IP
+   to the Elastic IP.
+4. **Install Docker** (and 2 GB of swap, so image builds never run out of memory)
    ```bash
-   ssh -i documind.pem ubuntu@<public-ip>
+   ssh -i documind-key.pem ubuntu@<elastic-ip>
+   sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
    curl -fsSL https://get.docker.com | sudo sh
    sudo usermod -aG docker ubuntu && exit   # log in again so the group applies
    ```
-3. **Deploy**
+5. **Deploy**
    ```bash
-   ssh -i documind.pem ubuntu@<public-ip>
+   ssh -i documind-key.pem ubuntu@<elastic-ip>
    git clone https://github.com/<you>/documind.git && cd documind
-   cp .env.example .env && nano .env        # LLM_API_KEY, JWT_SECRET
-   docker compose up -d --build
-   docker compose ps                        # all services "running"/"healthy"
+   cp .env.example .env && nano .env   # LLM_API_KEY, JWT_SECRET, DEMO_ENABLED=true, DOMAIN=documind-yourname.duckdns.org
+   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+   docker compose -f docker-compose.yml -f docker-compose.prod.yml ps   # all running; api "healthy"
    ```
-4. Open `http://<public-ip>:8501`.
-5. **Update after a push**: `git pull && docker compose up -d --build`
+6. Open `https://documind-yourname.duckdns.org` and click **Try the demo**.
+7. **Update after a push**: `git pull && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`
 
-Hardening worth doing before you share the link: put Caddy in front for HTTPS with a free domain
-(`caddy reverse-proxy --from your.domain --to localhost:8501`), keep ports 5433/6379/8000 closed in the
-security group (they are only needed inside Docker), and set a monthly AWS budget alert.
+Only ports 80 and 443 (Caddy) and 22 (SSH, your IP only) are reachable from the internet. Postgres, Redis and the
+API listen on the server itself (`127.0.0.1`), and the UI is only reachable through Caddy. Use a Gemini key
+from a Google Cloud project without billing enabled: if the demo is abused, the free quota runs out and the
+demo pauses until the next day, but you are never charged.
 
 ---
 

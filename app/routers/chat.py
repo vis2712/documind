@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from app.auth import current_user
 from app.config import settings
 from app.db import get_pool
+from app.demo import check_question_quota
 from app.llm import NO_ANSWER, Answer, cited_tags, condense_question, stream_answer
 from app.observability import traced
 from app.retrieval import retrieve
@@ -142,6 +143,7 @@ async def _chat_events(user: str, req: ChatRequest, conversation_id: UUID):
 @router.post("/chat")
 async def chat(req: ChatRequest, user: User):
     """Streams Server-Sent Events: `meta`, `sources`, many `token`s, then `done` (or `error`)."""
+    await check_question_quota(user)
     conversation_id = await _conversation(user, req.conversation_id, req.question)
     return StreamingResponse(
         _chat_events(user, req, conversation_id),

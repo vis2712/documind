@@ -20,6 +20,10 @@ Streamlit · LLM evals · Langfuse tracing · Docker · GitHub Actions
 - **Conversations.** Follow-ups like "and for managers?" are rewritten into standalone search queries using
   the chat history.
 - **Multi-tenant.** JWT auth (Argon2id password hashes), and every query is scoped to the signed-in user.
+- **One-click demo.** With `DEMO_ENABLED=true`, a "Try the demo" button gives each visitor a private, temporary
+  account with the sample documents already indexed. Their documents and chunks are copied from a template
+  account in one transaction, so starting a demo makes no OCR or embedding calls. Guests are rate-limited and
+  deleted after 24 hours.
 - **Observability.** Latency, time to first token, tokens and cost are stored per answer, with a usage
   dashboard (avg and p95 latency, total cost). Optional Langfuse traces of every step.
 - **Evals.** 34-question test set over a sample corpus: hit@k, MRR, LLM-judged correctness and faithfulness,
@@ -82,7 +86,7 @@ vision model. The Docker image already includes it.
 
 **Tests and lint**
 ```bash
-uv run pytest -q          # 34 tests; uses a separate documind_test database, no API calls
+uv run pytest -q          # 42 tests; uses a separate documind_test database, no API calls
 uv run ruff check . && uv run ruff format --check .
 ```
 
@@ -114,6 +118,7 @@ each part contributes.
 |---|---|---|
 | POST | `/auth/register` | Create an account (`email`, `password` ≥ 8 chars) |
 | POST | `/auth/login` | Form fields `username`, `password` → `access_token` |
+| GET/POST | `/auth/demo` | Is the demo on? / Start a temporary guest account with the sample documents |
 | GET | `/auth/me` | Current user |
 | POST | `/documents` | Upload PDF/PNG/JPG (multipart `file`) → `202`, ingestion queued |
 | GET | `/documents` · `/documents/{id}` | List / status (`queued`, `processing`, `ready`, `failed`) |
@@ -145,6 +150,7 @@ Interactive docs at `/docs`. Click **Authorize** and sign in to try the protecte
 |---|---|
 | `app/main.py` | App setup, startup checks, `/health` |
 | `app/auth.py` | Register, login, JWT issue and verify, `current_user` dependency |
+| `app/demo.py` | One-click demo: template account, guest cloning, guest limits and cleanup |
 | `app/routers/documents.py` | Upload (type detection by file bytes), list, download, reprocess, delete |
 | `app/routers/chat.py` | SSE chat, conversation memory, usage tracking, `/conversations`, `/stats` |
 | `app/ingest.py` | Text extraction, OCR fallback, recursive chunker, idempotent ingestion |
@@ -157,6 +163,7 @@ Interactive docs at `/docs`. Click **Authorize** and sign in to try the protecte
 | `app/observability.py` | Optional Langfuse tracing |
 | `ui/streamlit_app.py` | Web UI |
 | `evals/` | Corpus generator, dataset, eval runner with LLM judge |
+| `docker-compose.prod.yml`, `Caddyfile` | Production overrides: Caddy in front with automatic HTTPS |
 | `docs/DEPLOY_AWS.md` | Deploying to AWS (single EC2, or ECS + RDS + S3) |
 
 ## Roadmap
@@ -171,6 +178,7 @@ Interactive docs at `/docs`. Click **Authorize** and sign in to try the protecte
 - [x] Evals (retrieval metrics + LLM judge)
 - [x] Tracing (Langfuse) and per-answer latency, tokens and cost
 - [x] Docker, docker compose, GitHub Actions CI, AWS deploy guide
+- [x] One-click demo with temporary guest accounts
 - [ ] Deploy and record the demo video
 - [ ] Semantic cache for repeated questions (Redis)
 - [ ] PII masking before text is sent to the LLM

@@ -8,6 +8,7 @@ from PIL import Image
 from app.auth import current_user
 from app.config import settings
 from app.db import get_pool
+from app.demo import check_document_quota
 from app.jobs import enqueue_ingestion
 from app.storage import get_storage
 
@@ -48,6 +49,7 @@ async def _get_owned(doc_id: UUID, user: str) -> dict:
 
 @router.post("", status_code=status.HTTP_202_ACCEPTED)
 async def upload_document(file: UploadFile, background: BackgroundTasks, user: User):
+    await check_document_quota(user)
     data = await file.read(settings.max_upload_mb * 1024 * 1024 + 1)
     if len(data) > settings.max_upload_mb * 1024 * 1024:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"File larger than {settings.max_upload_mb} MB")

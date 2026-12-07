@@ -1,0 +1,7 @@
+# HTTPS reverse proxy for the Streamlit UI (see docker-compose.prod.yml).
+# With a domain name, Caddy gets and renews a Let's Encrypt certificate on its own.
+# For a quick test without a domain, set DOMAIN=http://localhost (plain HTTP, no certificate).
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy ui:8501
+}

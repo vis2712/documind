@@ -2,8 +2,9 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import BackgroundTasks, FastAPI
 
+from app import demo
 from app.auth import router as auth_router
 from app.config import settings
 from app.db import close_db, get_pool, init_db
@@ -26,8 +27,16 @@ async def lifespan(app: FastAPI):
     await init_db()
     await asyncio.to_thread(check_queue)
     await asyncio.to_thread(warm_up)
+    if settings.demo_enabled:
+        try:
+            await demo.delete_expired_guests()
+            tasks = BackgroundTasks()  # used only when QUEUE_BACKEND=background
+            await demo.prepare_template(tasks, retry_unfinished=True)
+            app.state.demo_setup = asyncio.create_task(tasks())
+        except Exception:
+            log.exception("Could not prepare the demo; POST /auth/demo will try again")
     log.info(
-        "DocuMind ready: llm=%s chat_model=%s queue=%s storage=%s ocr=%s reranker=%s tracing=%s",
+        "DocuMind ready: llm=%s chat_model=%s queue=%s storage=%s ocr=%s reranker=%s tracing=%s demo=%s",
         settings.llm_provider,
         settings.chat_model,
         settings.queue_backend,
@@ -35,6 +44,7 @@ async def lifespan(app: FastAPI):
         resolve_engine(),
         settings.reranker,
         TRACING,
+        settings.demo_enabled,
     )
     yield
     await close_db()
@@ -43,6 +53,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="DocuMind", description="Chat with your documents, with citations", lifespan=lifespan)
 app.include_router(auth_router)
+app.include_router(demo.router)
 app.include_router(documents_router)
 app.include_router(chat_router)
 

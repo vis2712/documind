@@ -25,6 +25,9 @@ COPY app ./app
 # Bake the reranker model into the image so containers start fast and work offline.
 RUN python -c "from app.rerank import _model; _model()"
 
+# Sample documents for the one-click demo (used only when DEMO_ENABLED=true).
+COPY evals/corpus ./evals/corpus
+
 RUN useradd --create-home --uid 1000 appuser \
     && mkdir -p /app/data/uploads \
     && chown -R appuser /app/data /app/models

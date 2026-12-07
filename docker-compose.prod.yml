@@ -1,0 +1,30 @@
+# Production overrides for one server (e.g. AWS EC2), on top of docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Adds Caddy in front of the UI. Caddy gets a free HTTPS certificate from Let's Encrypt for $DOMAIN
+# (set it in .env) and renews it automatically. The UI's own port is no longer published, so visitors
+# only reach the app through Caddy on ports 80 and 443.
+
+services:
+  ui:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env, for example documind-yourname.duckdns.org}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # certificates: kept across restarts so Let's Encrypt isn't asked again
+      - caddy_config:/config
+    depends_on:
+      - ui
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash  text NOT NULL,         -- Argon2id, never the password itself
     created_at     timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE users ADD COLUMN IF NOT EXISTS expires_at timestamptz;  -- set only for demo guests
+CREATE INDEX IF NOT EXISTS users_expires_idx ON users (expires_at) WHERE expires_at IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS documents (
     id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),

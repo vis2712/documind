@@ -8,3 +8,4 @@ data/models/
 evals/results/*.json
 .ruff_cache/
 .DS_Store
+caddy-sites/*.caddy

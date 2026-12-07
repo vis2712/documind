@@ -498,8 +498,9 @@ docker compose up -d --build
 - **Fixed IP:** the public IP changes if you *stop* and *start* the instance. To keep it: EC2 → **Elastic IPs** →
   **Allocate** → select it → **Associate** → choose your instance. (Costs the same as the normal public IP while
   attached; it's charged if you leave it *unattached*, so release it when you delete the server.)
-- **HTTPS with a free name:** see "HTTPS for both apps" in ActionPilot's guide, which sets up one Caddy server for
-  both projects with addresses like `https://documind.<server-ip>.nip.io`.
+- **HTTPS with a free name:** `docker-compose.prod.yml` adds Caddy, which gets a free certificate for your DuckDNS
+  name (see `docs/DEPLOY_AWS.md`). To serve ActionPilot from the same server, add its site file to `caddy-sites/`
+  (see `caddy-sites/README.md`); both apps then share this one Caddy.
 
 ### Saving credits
 

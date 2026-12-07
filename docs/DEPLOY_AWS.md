@@ -43,6 +43,9 @@ charged; when the plan ends, upgrade the account or the instance stops.
    ```
 6. Open `https://documind-yourname.duckdns.org` and click **Try the demo**.
 7. **Update after a push**: `git pull && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`
+8. **Another app on the same server** (for example ActionPilot): Caddy also serves every site file in
+   `caddy-sites/`, over a shared Docker network called `edge`. See [`caddy-sites/README.md`](../caddy-sites/README.md).
+   Each app keeps its own containers and database; only Caddy is shared.
 
 Only ports 80 and 443 (Caddy) and 22 (SSH, your IP only) are reachable from the internet. Postgres, Redis and the
 API listen on the server itself (`127.0.0.1`), and the UI is only reachable through Caddy. Use a Gemini key

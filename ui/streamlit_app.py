@@ -80,6 +80,10 @@ def stream_chat(question: str, result: dict):
 # ---------------- rendering ----------------
 
 
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
 def render_sources(sources: list[dict]) -> None:
     if not sources:
         return
@@ -143,7 +147,11 @@ def documents_panel() -> None:
         return
     for d in docs:
         cols = st.columns([0.8, 0.2])
-        meta = f"{d['num_pages']} pages · {d['num_chunks']} chunks" if d["status"] == "ready" else d["status"]
+        meta = (
+            f"{plural(d['num_pages'], 'page')} · {plural(d['num_chunks'], 'chunk')}"
+            if d["status"] == "ready"
+            else d["status"]
+        )
         if d.get("ocr_pages"):
             meta += f" · {d['ocr_pages']} OCR"
         cols[0].markdown(f"{STATUS_ICON.get(d['status'], '•')} **{d['filename']}**  \n{meta}")

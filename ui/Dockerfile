@@ -7,6 +7,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --only-group ui --no-install-project
 
+COPY .streamlit ./.streamlit
 COPY ui ./ui
 RUN useradd --create-home --uid 1000 appuser
 USER appuser

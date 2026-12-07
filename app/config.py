@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     llm_provider: Literal["openai_compatible", "fake"] = "openai_compatible"
     llm_api_key: str = ""
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
-    chat_model: str = "gemini-2.5-flash"
+    chat_model: str = "gemini-3.1-flash-lite"
     vision_model: str = ""  # for OCR of scanned pages; empty = use chat_model
     embed_model: str = "gemini-embedding-001"
     embed_dim: int = 768  # must match the DB column; changing it needs a fresh DB

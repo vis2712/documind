@@ -1,0 +1,8 @@
+[server]
+maxUploadSize = 20 # MB; keep in step with MAX_UPLOAD_MB in the API
+
+[client]
+toolbarMode = "viewer" # hides the developer menu and the "Deploy" button
+
+[browser]
+gatherUsageStats = false

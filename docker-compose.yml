@@ -27,7 +27,7 @@ services:
       POSTGRES_PASSWORD: documind
       POSTGRES_DB: documind
     ports:
-      - "5433:5432" # 5433 on your Mac so it won't clash with a local Postgres
+      - "127.0.0.1:5433:5432" # localhost only; 5433 so it won't clash with a local Postgres
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -38,7 +38,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379" # localhost only: Redis has no password
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
@@ -47,7 +47,7 @@ services:
   api:
     <<: *app
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000" # the UI reaches the API over the Docker network
 
   worker:
     <<: *app
